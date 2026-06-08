@@ -1019,3 +1019,53 @@ For common development tasks
 uv run examples/simple.py
 ```
 </browser_use_docs>
+
+## Cursor Cloud specific instructions
+
+This is a **single Python package** (not a multi-service monorepo). There is no docker-compose stack or long-running dev server to start for library development.
+
+### One-time / startup dependency refresh
+
+The VM update script runs `uv sync --dev --all-extras`, installs Python 3.11 (required by pre-commit hooks in `.pre-commit-config.yaml`), and ensures Playwright Chromium is present. After sync, activate with `source .venv/bin/activate`.
+
+### Chromium
+
+Browser tests and automation require Playwright Chromium. CI installs it with:
+
+```bash
+uvx playwright install chromium --with-deps --no-shell
+```
+
+`BrowserSession` launches Chromium automatically; no separate browser daemon is needed.
+
+### Lint, typecheck, and tests
+
+Use the helper scripts in `bin/` (see Local Setup above):
+
+| Task | Command |
+|------|---------|
+| Lint + format + pyright + pre-commit | `./bin/lint.sh` |
+| CI test suite (parallel) | `./bin/test.sh` |
+| Single test file | `uv run pytest -vxs tests/ci/test_specific.py` |
+
+**Pre-commit caveat:** hooks default to `python3.11`. If `./bin/lint.sh` fails on pre-commit with “failed to find interpreter for python3.11”, run `uv python install 3.11` once, then retry.
+
+**`.env` caveat:** Do not leave `BROWSER_USE_API_KEY=your_bu_api_key_here` (or any placeholder) uncommented in `.env`. `load_dotenv()` loads it and `tests/ci/models/test_llm_browseruse.py` will run against the API and fail. Comment out or remove placeholder keys; model integration tests skip when the key is unset.
+
+Set `ANONYMIZED_TELEMETRY=false` and `SKIP_LLM_API_KEY_VERIFICATION=true` for local/CI-style test runs (pytest `conftest.py` sets these for tests).
+
+### Running the product (no API key required for smoke test)
+
+Most `tests/ci` tests use a **mock LLM** and **pytest-httpserver** — no external LLM API needed.
+
+For a quick end-to-end smoke test without API keys, run the CI suite or a focused browser test, e.g.:
+
+```bash
+uv run pytest -vxs tests/ci/test_action_blank_page.py
+```
+
+`examples/simple.py` and `uv run examples/simple.py` require a real `BROWSER_USE_API_KEY` (or another LLM provider key).
+
+### CLI (optional)
+
+The `browser-use` CLI is installed in the venv (`browser-use open <url>`, `browser-use state`, etc.). It auto-starts a background daemon on first use. Headless mode is the default in Cloud VMs.
