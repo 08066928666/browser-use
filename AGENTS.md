@@ -1019,3 +1019,48 @@ For common development tasks
 uv run examples/simple.py
 ```
 </browser_use_docs>
+
+## Cursor Cloud specific instructions
+
+### Environment overview
+
+Browser-Use is a single Python library (not a multi-service app). For library development you need:
+
+- **Python + uv** — dependency management (`uv sync --dev --all-extras`)
+- **Chromium** — local CDP browser automation (one-time: `uv run browser-use install`)
+- **Python 3.11** — required by pre-commit hooks (install via `uv python install 3.11`)
+
+No long-running servers are required for CI tests; `pytest-httpserver` and mock LLMs are started per-test.
+
+### Common commands
+
+See `bin/setup.sh`, `bin/lint.sh`, and `bin/test.sh` for the canonical workflows:
+
+```bash
+source .venv/bin/activate
+./bin/lint.sh          # ruff + pyright + pre-commit (full CI parity)
+./bin/test.sh          # parallel CI suite: tests/ci
+uv run pytest -vxs tests/ci/test_specific.py   # single test
+```
+
+### Chromium (first-time setup only)
+
+Chromium is **not** installed by `uv sync`. On a fresh VM run once:
+
+```bash
+uv run browser-use install
+```
+
+This downloads Playwright Chromium and system font/deps. It is intentionally excluded from the VM update script.
+
+### Pre-commit / Python 3.11
+
+`.pre-commit-config.yaml` pins hooks to `python3.11`. If `./bin/lint.sh` fails with "failed to find interpreter for python3.11", run `uv python install 3.11` once (the update script does this automatically on startup).
+
+### Real agent runs (optional)
+
+CI tests use mock LLMs and do not need API keys. To run examples like `examples/simple.py` or a real `Agent`, copy `.env.example` to `.env` and set `BROWSER_USE_API_KEY` (recommended) or another provider key. Alternatively use `Browser(use_cloud=True)` with `BROWSER_USE_API_KEY` for cloud browsers.
+
+### Headless browser in Cloud VMs
+
+Use `Browser(headless=True)` — no display server is required. Page titles may be empty immediately after navigation; wait briefly or read `document.title` via `page.evaluate()` if needed.
